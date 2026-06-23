@@ -1,0 +1,12 @@
+[package]
+name = "nano_vlm"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+candle-core = { version = "0.10.2", features = ["cuda"] }
+candle-nn = { version = "0.10.2", features = ["cuda"] }
+image = "0.25.10"
+rayon = "1.12.0"
+resvg = "0.47.0"
+tiny-skia = "0.12.0"

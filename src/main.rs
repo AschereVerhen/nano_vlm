@@ -8,7 +8,6 @@ pub mod vision;
 use candle_core::{DType, Device, Result, Tensor};
 use candle_nn::{AdamW, Optimizer, ParamsAdamW, VarBuilder, VarMap, loss};
 use rayon::iter::{IntoParallelRefIterator, ParallelIterator};
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use data::load_png_to_tensor;
@@ -17,10 +16,13 @@ use tokenizer::CharacterTokenizer;
 
 fn ingest_dataset_paths(directory: &str) -> Result<Vec<(PathBuf, String)>> {
     let mut data_manifest = Vec::new();
-    let iterator = fs::read_dir(directory).map_err(candle_core::Error::wrap)?;
+    let mut iterator = vec![format!("{}/1.png", directory)];
+    for n in 2..=100 {
+        iterator.push(format!("{}/{}.png", directory, n))
+    }
 
     for entry in iterator {
-        let file_path = entry.map_err(candle_core::Error::wrap)?.path();
+        let file_path = PathBuf::from(entry);
 
         if file_path.extension().and_then(|s| s.to_str()) == Some("png") {
             let identifier = file_path
@@ -30,7 +32,7 @@ fn ingest_dataset_paths(directory: &str) -> Result<Vec<(PathBuf, String)>> {
             let canonical_number: u32 = identifier.parse().unwrap_or(0);
 
             // Format ground-truth target sequence exactly
-            let canonical_target = format!("<{:05}>", canonical_number);
+            let canonical_target = format!("<{}>", canonical_number);
             data_manifest.push((file_path, canonical_target));
         }
     }
@@ -93,7 +95,10 @@ fn main() -> Result<()> {
             let mut epoch_loss_accumulator = 0.0f32;
             let mut valid_step_count = 0;
 
-            for (visual_tensor, target_string) in &tensor_dataset[0..100] {
+            for (visual_tensor, target_string) in &tensor_dataset {
+                if epoch == 1 {
+                    println!("{target_string}");
+                }
                 let token_sequence = tokenizer.encode(target_string);
                 if token_sequence.len() < 2 {
                     continue;
@@ -138,11 +143,11 @@ fn main() -> Result<()> {
     }
 
     println!("\n=== Final Generative Validation Matrix ===");
-    for validation_idx in ["5", "18"] {
+    for validation_idx in ["17", "32", "53", "4", "55", "66", "47", "28", "89"] {
         let check_path = format!("./images/{}.png", validation_idx);
         if Path::new(&check_path).exists() {
             let val_img = load_png_to_tensor(&check_path, &device)?;
-            let text_prediction = model.generate(&val_img, &tokenizer, 16, &device)?;
+            let text_prediction = model.generate(&val_img, &tokenizer, 4, &device)?;
             println!(
                 "Target {} -> Model Deduced: {}",
                 validation_idx, text_prediction

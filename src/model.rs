@@ -33,7 +33,12 @@ impl NanoVLM {
         let ff_dim = embed_dim * 4;
         let mut blocks = Vec::with_capacity(n_layers);
         for i in 0..n_layers {
-            blocks.push(VLMDecoderBlock::new(embed_dim, n_heads, ff_dim, vb.pp(format!("block_{i}")))?);
+            blocks.push(VLMDecoderBlock::new(
+                embed_dim,
+                n_heads,
+                ff_dim,
+                vb.pp(format!("block_{i}")),
+            )?);
         }
 
         Ok(Self {
@@ -49,16 +54,17 @@ impl NanoVLM {
 
     pub fn forward(&self, images: &Tensor, text_ids: &Tensor) -> Result<Tensor> {
         let (b, t_seq) = text_ids.dims2()?;
-        
+
         // Process visual data
         let visual_features = self.visual_encoder.forward(images)?;
 
         // Process text data
         let token_features = self.text_embeddings.forward(text_ids)?;
         let valid_seq_len = t_seq.min(self.max_seq_len);
-        
+
         let pos_ids = Tensor::arange(0u32, valid_seq_len as u32, text_ids.device())?
-            .unsqueeze(0)?.repeat((b, 1))?;
+            .unsqueeze(0)?
+            .repeat((b, 1))?;
         let pos_features = self.text_pos_embeddings.forward(&pos_ids)?;
 
         // Truncate text embeddings if they exceed context window bounds
@@ -90,16 +96,18 @@ impl NanoVLM {
             let input_ids = Tensor::new(sequence.as_slice(), device)?.unsqueeze(0)?;
             let logits = self.forward(image, &input_ids)?;
             let (_, seq_len, _) = logits.dims3()?;
-            
+
             // Slice the logits to isolate the prediction for the final token step
             let last_token_logits = logits.narrow(1, seq_len - 1, 1)?.squeeze(1)?;
-            
+
             // Execute Greedy Decoding (Argmax)
-            let next_id = last_token_logits.argmax(candle_core::D::Minus1)?
-                .squeeze(0)?.to_scalar::<u32>()?;
+            let next_id = last_token_logits
+                .argmax(candle_core::D::Minus1)?
+                .squeeze(0)?
+                .to_scalar::<u32>()?;
 
             sequence.push(next_id);
-            
+
             // Terminate generation precisely on structural EOS match
             if next_id == tokenizer.eos() {
                 break;

@@ -6,7 +6,8 @@ pub fn load_png_to_tensor<P: AsRef<Path>>(path: P, device: &Device) -> Result<Te
     let img = ImageReader::open(path)
         .map_err(candle_core::Error::wrap)?
         .decode()
-        .map_err(candle_core::Error::wrap)?;
+        .map_err(candle_core::Error::wrap)?
+        .resize(64, 64, image::imageops::FilterType::Lanczos3);
 
     let img = img.to_luma8();
 
@@ -24,4 +25,3 @@ pub fn load_png_to_tensor<P: AsRef<Path>>(path: P, device: &Device) -> Result<Te
 
     Tensor::from_vec(pixels, (1, 1, h as usize, w as usize), device)
 }
-
